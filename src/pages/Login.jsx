@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import logoFatec from "../assets/logo_fatec.jpg";
+import PasswordField from "../components/PasswordField";
+import { normalizeEmail, validateLoginCredentials } from "../utils/formValidation";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -13,16 +15,24 @@ export default function Login() {
   async function realizarLogin(event) {
     event.preventDefault();
     setErro("");
+    const validationError = validateLoginCredentials(email, senha);
+    if (validationError) {
+      setErro(validationError);
+      return;
+    }
     setCarregando(true);
 
     try {
-      const resposta = await api.post("/auth/login", { email, senha });
+      const resposta = await api.post("/auth/login", { email: normalizeEmail(email), senha });
       localStorage.setItem("accessToken", resposta.data.accessToken);
       localStorage.setItem("currentUser", JSON.stringify(resposta.data.user));
       navigate("/dashboard", { replace: true });
     } catch (error) {
+      const validationDetails = Array.isArray(error.response?.data?.errors)
+        ? error.response.data.errors.map((item) => item.message).filter(Boolean).join(" ")
+        : "";
       setErro(
-        error.response?.data?.message ||
+        validationDetails || error.response?.data?.message ||
           "Não foi possível entrar. Confira suas credenciais e tente novamente.",
       );
     } finally {
@@ -52,6 +62,9 @@ export default function Login() {
             <input
               type="email"
               autoComplete="username"
+              maxLength={150}
+              autoCapitalize="none"
+              spellCheck={false}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="seu@email.com"
@@ -59,17 +72,15 @@ export default function Login() {
             />
           </label>
 
-          <label className="field">
-            <span>Senha</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={senha}
-              onChange={(event) => setSenha(event.target.value)}
-              placeholder="Sua senha"
-              required
-            />
-          </label>
+          <PasswordField
+            autoComplete="current-password"
+            minLength={1}
+            maxLength={72}
+            value={senha}
+            onChange={(event) => setSenha(event.target.value)}
+            placeholder="Sua senha"
+            required
+          />
 
           <button className="button button-primary login-submit" type="submit" disabled={carregando}>
             {carregando ? "Conectando..." : "Entrar"}

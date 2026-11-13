@@ -104,6 +104,11 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
 .equipment-form-actions { display: flex; align-items: center; gap: 8px; }
 .equipment-form-card { margin-bottom: 20px; padding: 22px; }
 .equipment-table-panel { padding-bottom: 0; }
+.local-form-card { margin-bottom: 20px; }
+.local-form { display: grid; grid-template-columns: 1fr 1.4fr auto; align-items: end; gap: 13px; }
+.local-form-actions { display: flex; align-items: center; gap: 8px; }
+.local-form-hint { margin-top: 12px; }
+.local-table-panel { padding-bottom: 0; }
 .user-form-card { margin-bottom: 20px; }
 .user-create-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 13px; }
 .user-form-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; }
@@ -216,6 +221,8 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
   .topbar { padding-right: 26px; padding-left: 26px; }
   .equipment-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .equipment-form-actions { justify-content: flex-end; }
+  .local-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .local-form-actions { justify-content: flex-end; }
   .user-create-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analytics-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .analytics-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -256,6 +263,8 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
   .form-grid, .ticket-meta-grid, .detail-side { grid-template-columns: 1fr; }
   .equipment-form { grid-template-columns: 1fr; }
   .equipment-form-actions { justify-content: flex-end; }
+  .local-form { grid-template-columns: 1fr; }
+  .local-form-actions { justify-content: flex-end; }
   .user-create-form { grid-template-columns: 1fr; }
   .user-form-actions { grid-column: 1; }
   .analytics-filter-grid { grid-template-columns: 1fr; }
@@ -293,6 +302,19 @@ input:disabled, select:disabled, textarea:disabled { cursor: not-allowed; color:
   font-size: 17px;
   line-height: 1;
 }
+
+.password-input-wrap { position: relative; display: block; }
+.password-input-wrap input { padding-right: 45px; }
+.password-visibility-toggle {
+  position: absolute; top: 50%; right: 7px; display: grid; width: 32px; height: 32px;
+  place-items: center; padding: 0; border: 0; border-radius: 6px; color: #6f7a84;
+  background: transparent; transform: translateY(-50%); cursor: pointer;
+}
+.password-visibility-toggle:hover { color: var(--ink); background: #f1f3f4; }
+.password-visibility-toggle:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.password-visibility-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.password-field-group { display: grid; gap: 6px; min-width: 0; }
+.password-field-group .field { margin: 0; }
 .button-return:hover {
   border-color: #bd3934;
   color: #fff;

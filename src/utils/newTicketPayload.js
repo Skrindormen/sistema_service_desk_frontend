@@ -15,11 +15,14 @@ export function createTicketPayload({
   }
 
   const payload = {
-    titulo: fields.title,
+    titulo: String(fields.title || "").trim(),
     tipo: fields.type,
     prioridade: fields.priority,
-    descricao: fields.description,
+    descricao: String(fields.description || "").trim(),
   };
+
+  if (!payload.titulo) return { error: "Informe um título para o chamado." };
+  if (!payload.descricao) return { error: "Descreva o problema ou a solicitação." };
 
   if (context === "pessoal") {
     payload.descricao = "Contexto: pessoal — " + personalCategory + "\n\n" + payload.descricao;

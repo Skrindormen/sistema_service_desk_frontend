@@ -2,6 +2,7 @@ import {
   nomePerfil,
   podeCancelarChamado,
   podeComentarChamado,
+  podeEscalarChamado,
   podeGerenciarChamado,
 } from "../auth/permissions";
 
@@ -11,7 +12,7 @@ function slug(value) {
 
 export default function TicketDetailsPage({
   ticket, role, userId, comments, loading, loadingComments, submitting,
-  onBack, onUpdate, onComment, onCancel,
+  onBack, onUpdate, onEscalate, onComment, onCancel,
 }) {
   if (!ticket) return null;
   const isClosed = ["fechado", "cancelado"].includes((ticket.status || "").toLowerCase());
@@ -19,6 +20,7 @@ export default function TicketDetailsPage({
     !isClosed;
   const canCancel = podeCancelarChamado(role, ticket, userId);
   const canComment = podeComentarChamado(ticket);
+  const canEscalate = podeEscalarChamado(role, ticket);
 
   return (
     <>
@@ -62,11 +64,34 @@ export default function TicketDetailsPage({
                     <label className="field"><span>Prioridade</span><select name="prioridade" defaultValue={ticket.prioridade}><option value="Baixa">Baixa</option><option value="Média">Média</option><option value="Alta">Alta</option><option value="Crítica">Crítica</option></select></label>
                   </div>
                   <div className="form-grid">
-                    <label className="field"><span>Nível de atendimento</span><select name="nivel_atendimento" defaultValue={ticket.nivel_atendimento || "N1"}><option value="N1">N1</option><option value="N2">N2</option></select></label>
+                    {role === "N1"
+                      ? <label className="field"><span>Nível de atendimento</span><input value="N1" readOnly /><small className="field-help">Use a ação de escalonamento para encaminhar este chamado ao N2.</small></label>
+                      : <label className="field"><span>Nível de atendimento</span><select name="nivel_atendimento" defaultValue={ticket.nivel_atendimento || "N1"}><option value="N1">N1</option><option value="N2">N2</option></select></label>}
                     <label className="field"><span>ID do técnico responsável</span><input name="id_tecnico_atribuido" type="number" min="1" defaultValue={ticket.id_tecnico_atribuido || ""} placeholder="Opcional" /></label>
                   </div>
                   <p className="field-help">Registre diagnóstico e solução nos comentários do chamado.</p>
                   <div className="form-actions"><button className="button button-primary" type="submit" disabled={submitting}>{submitting ? "Salvando..." : "Salvar atendimento"}</button></div>
+                </form>
+              </section>
+            )}
+
+            {canEscalate && (
+              <section className="panel detail-card escalation-card">
+                <div className="panel-heading">
+                  <div><p className="eyebrow">ENCAMINHAMENTO</p><h2>Escalar para o N2</h2></div>
+                  <span className="permission-note">Exclusivo do N1</span>
+                </div>
+                <p className="field-help">Use quando o problema exigir análise de segundo nível. A justificativa será registrada no histórico antes da mudança de fila.</p>
+                <form className="form-stack" onSubmit={onEscalate}>
+                  <label className="field">
+                    <span>Justificativa técnica</span>
+                    <textarea name="justificativa_escalonamento" rows="3" minLength={10} maxLength={1900} required disabled={submitting} placeholder="Informe o que foi verificado e por que o N2 precisa assumir o chamado." />
+                  </label>
+                  <div className="form-actions">
+                    <button className="button button-primary" type="submit" disabled={submitting}>
+                      {submitting ? "Encaminhando..." : "Escalar chamado para N2"}
+                    </button>
+                  </div>
                 </form>
               </section>
             )}

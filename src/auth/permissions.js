@@ -42,3 +42,8 @@ export function podeComentarChamado(chamado) {
   return Boolean(chamado) && !statusEncerrado(chamado.status);
 }
 
+export function podeEscalarChamado(tipo, chamado) {
+  return tipo === "N1" && Boolean(chamado) &&
+    chamado.nivel_atendimento === "N1" && !statusEncerrado(chamado.status);
+}
+

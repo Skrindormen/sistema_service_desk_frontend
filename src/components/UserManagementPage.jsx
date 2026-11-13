@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { nomePerfil } from "../auth/permissions";
+import PasswordField from "./PasswordField";
 
 function normalize(value) {
   return (value || "")
@@ -34,8 +35,11 @@ export default function UserManagementPage({ users, loading, busy, error, onRefr
         </div>
         <form className="user-create-form" onSubmit={onCreate}>
           <label className="field"><span>Nome completo</span><input name="nome" maxLength="100" autoComplete="name" required disabled={busy} /></label>
-          <label className="field"><span>E-mail</span><input name="email" type="email" maxLength="150" autoComplete="email" required disabled={busy} /></label>
-          <label className="field"><span>Senha inicial</span><input name="senha" type="password" minLength="8" autoComplete="new-password" required disabled={busy} /></label>
+          <label className="field"><span>E-mail</span><input name="email" type="email" maxLength="150" autoComplete="email" autoCapitalize="none" spellCheck={false} required disabled={busy} /></label>
+          <div className="password-field-group">
+            <PasswordField name="senha" label="Senha inicial" minLength={8} maxLength={72} autoComplete="new-password" required disabled={busy} />
+            <small className="field-help">Mínimo de 8 caracteres, com maiúscula, minúscula, número e símbolo; máximo de 72 bytes.</small>
+          </div>
           <label className="field">
             <span>Perfil</span>
             <select name="tipo" defaultValue="Usuario" required disabled={busy}>

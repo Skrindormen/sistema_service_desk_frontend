@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   podeCancelarChamado,
   podeComentarChamado,
+  podeEscalarChamado,
   podeGerenciarChamado,
 } from "../src/auth/permissions.js";
 
@@ -35,4 +36,12 @@ test("permite comentários somente enquanto o chamado está ativo", () => {
   assert.equal(podeComentarChamado(ticket({ status: "Fechado" })), false);
   assert.equal(podeComentarChamado(ticket({ status: "Cancelado" })), false);
   assert.equal(podeComentarChamado(null), false);
+});
+
+test("reserva o escalonamento N1 → N2 para N1 em chamados ativos de nível N1", () => {
+  assert.equal(podeEscalarChamado("N1", ticket()), true);
+  assert.equal(podeEscalarChamado("N2", ticket()), false);
+  assert.equal(podeEscalarChamado("Admin", ticket()), false);
+  assert.equal(podeEscalarChamado("N1", ticket({ nivel_atendimento: "N2" })), false);
+  assert.equal(podeEscalarChamado("N1", ticket({ status: "Cancelado" })), false);
 });
