@@ -31,63 +31,87 @@ export default function NewTicketPage({
   const [personalCategory, setPersonalCategory] = useState("Conta ou acesso");
   const [ticketType, setTicketType] = useState("Software");
   const [lab, setLab] = useState("");
-  const [labEquipment, setLabEquipment] = useState([]);
-  const [loadingLabEquipment, setLoadingLabEquipment] = useState(false);
-  const [equipmentError, setEquipmentError] = useState("");
+  const [equipmentResult, setEquipmentResult] = useState({
+    localId: null,
+    items: [],
+    error: "",
+  });
   const [machine, setMachine] = useState("");
   const [formError, setFormError] = useState("");
 
   const selectedLab = useMemo(() => findLabLocal(locals, lab), [locals, lab]);
+
+  const selectedLabId = selectedLab?.id;
+
+  const labEquipment =
+    equipmentResult.localId === selectedLabId ? equipmentResult.items : [];
+
+  const equipmentError =
+    equipmentResult.localId === selectedLabId ? equipmentResult.error : "";
+
+  const loadingLabEquipment =
+    context === "universidade" &&
+    Boolean(selectedLabId) &&
+    equipmentResult.localId !== selectedLabId;
+
   const matchingMachine = useMemo(
-    () => findMachineForSelection(labEquipment, selectedLab?.id, machine),
-    [labEquipment, selectedLab, machine],
+    () => findMachineForSelection(labEquipment, selectedLabId, machine),
+    [labEquipment, selectedLabId, machine],
   );
 
   useEffect(() => {
-    if (context !== "universidade" || !selectedLab) {
-      setLabEquipment([]);
-      setLoadingLabEquipment(false);
-      setEquipmentError("");
+    if (context !== "universidade" || !selectedLabId) {
       return undefined;
     }
 
     const controller = new AbortController();
 
-    setLabEquipment([]);
-    setLoadingLabEquipment(true);
-    setEquipmentError("");
-
-    onLoadEquipment(selectedLab.id, controller.signal)
+    onLoadEquipment(selectedLabId, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
-          setLabEquipment(result);
+          setEquipmentResult({
+            localId: selectedLabId,
+            items: Array.isArray(result) ? result : [],
+            error: "",
+          });
         }
       })
       .catch((error) => {
         if (!controller.signal.aborted && error.code !== "ERR_CANCELED") {
-          setLabEquipment([]);
-          setEquipmentError(
-            error.response?.data?.message ||
+          setEquipmentResult({
+            localId: selectedLabId,
+            items: [],
+            error:
+              error.response?.data?.message ||
               "Não foi possível carregar os equipamentos deste laboratório.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setLoadingLabEquipment(false);
+          });
         }
       });
 
     return () => controller.abort();
-  }, [context, selectedLab?.id, onLoadEquipment]);
+  }, [context, selectedLabId, onLoadEquipment]);
 
   function changeContext(value) {
     setContext(value);
-    if (value !== "universidade") setTicketType("Software");
+
+    if (value !== "universidade") {
+      setTicketType("Software");
+    }
+
     setLab("");
     setMachine("");
+
+    setEquipmentResult({
+      localId: null,
+      items: [],
+      error: "",
+    });
+
     setFormError("");
-    if (value === "universidade") onNeedCatalog();
+
+    if (value === "universidade") {
+      onNeedCatalog();
+    }
   }
 
   function submit(event) {
@@ -95,6 +119,7 @@ export default function NewTicketPage({
     setFormError("");
 
     const formData = new FormData(event.currentTarget);
+
     const result = createTicketPayload({
       fields: {
         title: formData.get("titulo"),
@@ -110,10 +135,12 @@ export default function NewTicketPage({
       selectedLabName: selectedLab ? frontendLabName(selectedLab) : "",
       matchingMachine,
     });
+
     if (result.error) {
       setFormError(result.error);
       return;
     }
+
     onSubmit(result.payload);
   }
 
@@ -125,6 +152,7 @@ export default function NewTicketPage({
           <h1>Abrir chamado</h1>
           <p>O solicitante será identificado pela sessão.</p>
         </div>
+
         <button
           className="button button-return"
           type="button"
@@ -139,6 +167,7 @@ export default function NewTicketPage({
           {catalogError}
         </div>
       )}
+
       {formError && (
         <div className="notice notice-error" role="alert">
           {formError}
@@ -187,6 +216,7 @@ export default function NewTicketPage({
             required
           />
         </label>
+
         <label className="field">
           <span>Descrição</span>
           <textarea
@@ -211,11 +241,13 @@ export default function NewTicketPage({
               </option>
               <option value="Software">Software</option>
             </select>
+
             <small className="field-help">
               “Outros” ficará disponível quando o contrato da API aceitar esse
               tipo.
             </small>
           </label>
+
           <label className="field">
             <span>Prioridade</span>
             <select name="prioridade" defaultValue="Média" required>
@@ -236,6 +268,13 @@ export default function NewTicketPage({
                 onChange={(event) => {
                   setLab(event.target.value);
                   setMachine("");
+
+                  setEquipmentResult({
+                    localId: null,
+                    items: [],
+                    error: "",
+                  });
+
                   setFormError("");
                 }}
                 required
@@ -246,12 +285,14 @@ export default function NewTicketPage({
                     ? "Carregando locais..."
                     : "Selecione o laboratório"}
                 </option>
+
                 {LAB_NUMBERS.map((number) => (
                   <option key={number} value={number}>
                     {labOptionName(locals, number)}
                   </option>
                 ))}
               </select>
+
               {lab && !selectedLab && !catalogLoading && (
                 <small className="field-error">
                   {labOptionName(locals, lab)} não foi encontrado nos locais
@@ -259,6 +300,7 @@ export default function NewTicketPage({
                 </small>
               )}
             </label>
+
             <label className="field">
               <span>Máquina</span>
               <select
@@ -279,7 +321,7 @@ export default function NewTicketPage({
                 {MACHINE_OPTIONS.map((option) => {
                   const found = findMachineForSelection(
                     labEquipment,
-                    selectedLab?.id,
+                    selectedLabId,
                     option.value,
                   );
 
@@ -328,6 +370,7 @@ export default function NewTicketPage({
               <option value="N1">N1</option>
               <option value="N2">N2</option>
             </select>
+
             <small className="field-help">
               Disponível para perfis de suporte e administração.
             </small>
@@ -342,6 +385,7 @@ export default function NewTicketPage({
           >
             Cancelar
           </button>
+
           <button
             className="button button-primary"
             type="submit"
