@@ -1,7 +1,10 @@
 import api from "./api";
 
 export async function listEquipment({ page = 1, limit = 10, signal } = {}) {
-  const response = await api.get("/equipment", { params: { page, limit }, signal });
+  const response = await api.get("/equipment", {
+    params: { page, limit },
+    signal,
+  });
   const body = response.data || {};
   return {
     items: Array.isArray(body.data) ? body.data : [],
@@ -31,4 +34,14 @@ export async function listAllEquipment({ limit = 100, signal } = {}) {
   }
 
   return items;
+}
+
+export async function listEquipmentByLocal(localId, { signal } = {}) {
+  const response = await api.get("/locals/" + localId + "/equipment", {
+    signal,
+  });
+
+  const body = response.data || {};
+
+  return Array.isArray(body.data) ? body.data : [];
 }
