@@ -8,7 +8,10 @@ function unpackList(response) {
   };
 }
 
-export async function listTickets({ page = 1, limit = 10, ...filters }, signal) {
+export async function listTickets(
+  { page = 1, limit = 10, ...filters },
+  signal,
+) {
   const params = { page, limit, order: "DESC" };
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== null && String(value).trim()) {
@@ -39,6 +42,11 @@ export async function getTicket(id) {
 
 export async function listTicketComments(id) {
   const response = await api.get("/tickets/" + id + "/comments");
+
+  if (Array.isArray(response.data)) {
+    return response.data;
+  }
+
   return Array.isArray(response.data?.data) ? response.data.data : [];
 }
 
