@@ -1,20 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  listTickets, listAllTickets, getTicket, listTicketComments,
-  createTicket as postTicket, updateTicket as putTicket,
-  cancelTicket as cancelTicketRequest, addTicketComment as postTicketComment,
+  listTickets,
+  listAllTickets,
+  getTicket,
+  listTicketComments,
+  createTicket as postTicket,
+  updateTicket as putTicket,
+  cancelTicket as cancelTicketRequest,
+  addTicketComment as postTicketComment,
 } from "../services/tickets";
 import {
-  listEquipment, listAllEquipment, createEquipment as postEquipment,
-  updateEquipment as putEquipment, deactivateEquipment as removeEquipment,
+  listEquipment,
+  listAllEquipment,
+  listEquipmentByLocal,
+  createEquipment as postEquipment,
+  updateEquipment as putEquipment,
+  deactivateEquipment as removeEquipment,
 } from "../services/equipment";
+import { listLocals } from "../services/locals";
 import {
-  listLocals, listAllLocals, createLocal as postLocal, updateLocal as putLocal,
-  deactivateLocal as removeLocal,
-} from "../services/locals";
-import { createUser as postUser, deleteUser as deleteUserRequest, listAllUsers } from "../services/users";
-import { nomePerfil, podeEscalarChamado } from "../auth/permissions";
+  createUser as postUser,
+  deleteUser as deleteUserRequest,
+  listAllUsers,
+} from "../services/users";
+import { nomePerfil } from "../auth/permissions";
 import OverviewPage from "../components/OverviewPage";
 import TicketsPage from "../components/TicketsPage";
 import NewTicketPage from "../components/NewTicketPage";
@@ -23,7 +33,11 @@ import EquipmentPage from "../components/EquipmentPage";
 import LocalManagementPage from "../components/LocalManagementPage";
 import UserManagementPage from "../components/UserManagementPage";
 import DashboardsPage from "../components/DashboardsPage";
-import { normalizeEmail, validateEmail, validateNewPassword } from "../utils/formValidation";
+import {
+  normalizeEmail,
+  validateEmail,
+  validateNewPassword,
+} from "../utils/formValidation";
 
 const PAGE_SIZE = 10;
 const EMPTY_PAGINATION = { page: 1, totalPages: 1, total: 0 };
@@ -39,7 +53,10 @@ function readCurrentUser() {
 function responseMessage(error, fallback) {
   const data = error.response?.data;
   const details = Array.isArray(data?.errors)
-    ? data.errors.map((item) => item.message).filter(Boolean).join(" ")
+    ? data.errors
+        .map((item) => item.message)
+        .filter(Boolean)
+        .join(" ")
     : "";
   return details || data?.message || fallback;
 }
@@ -79,17 +96,21 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
 
   const [locals, setLocals] = useState([]);
-  const [equipmentOptions, setEquipmentOptions] = useState([]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState("");
 
   const [equipmentList, setEquipmentList] = useState([]);
-  const [equipmentPagination, setEquipmentPagination] = useState(EMPTY_PAGINATION);
+  const [equipmentPagination, setEquipmentPagination] =
+    useState(EMPTY_PAGINATION);
   const [equipmentPage, setEquipmentPage] = useState(1);
   const [equipmentRefresh, setEquipmentRefresh] = useState(0);
   const [loadingEquipment, setLoadingEquipment] = useState(false);
   const [editingEquipmentId, setEditingEquipmentId] = useState(null);
-  const [equipmentForm, setEquipmentForm] = useState({ nome: "", descricao: "", id_local: "" });
+  const [equipmentForm, setEquipmentForm] = useState({
+    nome: "",
+    descricao: "",
+    id_local: "",
+  });
 
   const [localList, setLocalList] = useState([]);
   const [localPagination, setLocalPagination] = useState(EMPTY_PAGINATION);
@@ -107,9 +128,7 @@ export default function Dashboard() {
   const [dashboardRefresh, setDashboardRefresh] = useState(0);
   const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState(null);
 
-
   const detailRequestId = useRef(0);
-
 
   useEffect(() => {
     if (!localStorage.getItem("accessToken") || !role) {
@@ -133,13 +152,18 @@ export default function Dashboard() {
       .catch((error) => {
         if (active) {
           setUsers([]);
-          setUserListError(responseMessage(error, "Não foi possível carregar os usuários."));
+          setUserListError(
+            responseMessage(error, "Não foi possível carregar os usuários."),
+          );
         }
       })
       .finally(() => {
         if (active) setUsersLoaded(true);
       });
-    return () => { active = false; controller.abort(); };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [role, usersRefresh]);
 
   useEffect(() => {
@@ -155,17 +179,27 @@ export default function Dashboard() {
     ]).then(([ticketsResult, equipmentResult, localsResult]) => {
       if (!active) return;
       const errors = [];
-      if (ticketsResult.status === "fulfilled") setDashboardTickets(ticketsResult.value);
+      if (ticketsResult.status === "fulfilled")
+        setDashboardTickets(ticketsResult.value);
       else {
         setDashboardTickets([]);
-        errors.push(responseMessage(ticketsResult.reason, "Não foi possível carregar os chamados para os dashboards."));
+        errors.push(
+          responseMessage(
+            ticketsResult.reason,
+            "Não foi possível carregar os chamados para os dashboards.",
+          ),
+        );
       }
-      if (equipmentResult.status === "fulfilled") setDashboardEquipment(equipmentResult.value);
+      if (equipmentResult.status === "fulfilled")
+        setDashboardEquipment(equipmentResult.value);
       else {
         setDashboardEquipment([]);
-        errors.push("A lista de equipamentos não está disponível; os dados por computador ficarão limitados.");
+        errors.push(
+          "A lista de equipamentos não está disponível; os dados por computador ficarão limitados.",
+        );
       }
-      if (localsResult.status === "fulfilled") setDashboardLocals(localsResult.value);
+      if (localsResult.status === "fulfilled")
+        setDashboardLocals(localsResult.value.items);
       else {
         setDashboardLocals([]);
         errors.push("A lista de laboratórios não está disponível.");
@@ -210,7 +244,9 @@ export default function Dashboard() {
       })
       .catch((error) => {
         if (error.code !== "ERR_CANCELED") {
-          setPageError(responseMessage(error, "Não foi possível carregar os chamados."));
+          setPageError(
+            responseMessage(error, "Não foi possível carregar os chamados."),
+          );
         }
       })
       .finally(() => {
@@ -218,54 +254,75 @@ export default function Dashboard() {
       });
 
     return () => controller.abort();
-  }, [role, ticketPage, titleQuery, statusFilter, priorityFilter, ticketRefresh]);
+  }, [
+    role,
+    ticketPage,
+    titleQuery,
+    statusFilter,
+    priorityFilter,
+    ticketRefresh,
+  ]);
 
   const loadCatalog = useCallback(async () => {
     setLoadingCatalog(true);
     setCatalogError("");
-    const [localsResult, equipmentResult] = await Promise.allSettled([
-      listLocals({ page: 1, limit: 100 }),
-      listAllEquipment({ limit: 100 }),
-    ]);
-    if (localsResult.status === "fulfilled") setLocals(localsResult.value.items);
-    else {
+
+    try {
+      const result = await listLocals({ page: 1, limit: 100 });
+      setLocals(result.items);
+    } catch (error) {
       setLocals([]);
-      setCatalogError(responseMessage(localsResult.reason, "Não foi possível carregar os locais."));
+      setCatalogError(
+        responseMessage(error, "Não foi possível carregar os locais."),
+      );
+    } finally {
+      setLoadingCatalog(false);
     }
-    if (equipmentResult.status === "fulfilled") setEquipmentOptions(equipmentResult.value.items);
-    else {
-      setEquipmentOptions([]);
-      setCatalogError((old) => old
-        ? old + " A lista de equipamentos também não está disponível."
-        : responseMessage(equipmentResult.reason, "Não foi possível carregar os equipamentos."));
-    }
-    setLoadingCatalog(false);
   }, []);
 
-  const loadEquipmentList = useCallback(async (signal) => {
-    const [equipmentResult, localsResult] = await Promise.allSettled([
-      listEquipment({ page: equipmentPage, limit: PAGE_SIZE, signal }),
-      listLocals({ page: 1, limit: 100, signal }),
-    ]);
-    if (signal.aborted) return;
-    const errors = [];
-    if (equipmentResult.status === "fulfilled") {
-      setEquipmentList(equipmentResult.value.items);
-      const info = equipmentResult.value.pagination || {};
-      setEquipmentPagination({
-        page: Number(info.page || equipmentPage),
-        totalPages: Math.max(1, Number(info.totalPages || 1)),
-        total: Number(info.total || 0),
-      });
-    } else {
-      errors.push(responseMessage(equipmentResult.reason, "Não foi possível carregar o inventário."));
-      setEquipmentList([]);
-    }
-    if (localsResult.status === "fulfilled") setLocals(localsResult.value.items);
-    else errors.push(responseMessage(localsResult.reason, "Não foi possível carregar os locais."));
-    setPageError(errors.join(" "));
-    setLoadingEquipment(false);
-  }, [equipmentPage]);
+  const loadEquipmentForLocal = useCallback(async (localId, signal) => {
+    return listEquipmentByLocal(localId, { signal });
+  }, []);
+
+  const loadEquipmentList = useCallback(
+    async (signal) => {
+      const [equipmentResult, localsResult] = await Promise.allSettled([
+        listEquipment({ page: equipmentPage, limit: PAGE_SIZE, signal }),
+        listLocals({ page: 1, limit: 100, signal }),
+      ]);
+      if (signal.aborted) return;
+      const errors = [];
+      if (equipmentResult.status === "fulfilled") {
+        setEquipmentList(equipmentResult.value.items);
+        const info = equipmentResult.value.pagination || {};
+        setEquipmentPagination({
+          page: Number(info.page || equipmentPage),
+          totalPages: Math.max(1, Number(info.totalPages || 1)),
+          total: Number(info.total || 0),
+        });
+      } else {
+        errors.push(
+          responseMessage(
+            equipmentResult.reason,
+            "Não foi possível carregar o inventário.",
+          ),
+        );
+        setEquipmentList([]);
+      }
+      if (localsResult.status === "fulfilled")
+        setLocals(localsResult.value.items);
+      else
+        errors.push(
+          responseMessage(
+            localsResult.reason,
+            "Não foi possível carregar os locais.",
+          ),
+        );
+      setPageError(errors.join(" "));
+      setLoadingEquipment(false);
+    },
+    [equipmentPage],
+  );
 
   useEffect(() => {
     if (screen !== "equipment" || role !== "Admin") return undefined;
@@ -274,26 +331,36 @@ export default function Dashboard() {
     return () => controller.abort();
   }, [screen, role, equipmentPage, equipmentRefresh, loadEquipmentList]);
 
-  const loadLocalList = useCallback(async (signal) => {
-    try {
-      const response = await listLocals({ page: localPage, limit: PAGE_SIZE, order: "DESC", signal });
-      if (signal.aborted) return;
-      setLocalList(response.items);
-      const info = response.pagination || {};
-      setLocalPagination({
-        page: Number(info.page || localPage),
-        totalPages: Math.max(1, Number(info.totalPages || 1)),
-        total: Number(info.total || 0),
-      });
-      setPageError("");
-    } catch (error) {
-      if (signal.aborted) return;
-      setLocalList([]);
-      setPageError(responseMessage(error, "Não foi possível carregar os locais."));
-    } finally {
-      if (!signal.aborted) setLoadingLocals(false);
-    }
-  }, [localPage]);
+  const loadLocalList = useCallback(
+    async (signal) => {
+      try {
+        const response = await listLocals({
+          page: localPage,
+          limit: PAGE_SIZE,
+          order: "DESC",
+          signal,
+        });
+        if (signal.aborted) return;
+        setLocalList(response.items);
+        const info = response.pagination || {};
+        setLocalPagination({
+          page: Number(info.page || localPage),
+          totalPages: Math.max(1, Number(info.totalPages || 1)),
+          total: Number(info.total || 0),
+        });
+        setPageError("");
+      } catch (error) {
+        if (signal.aborted) return;
+        setLocalList([]);
+        setPageError(
+          responseMessage(error, "Não foi possível carregar os locais."),
+        );
+      } finally {
+        if (!signal.aborted) setLoadingLocals(false);
+      }
+    },
+    [localPage],
+  );
 
   useEffect(() => {
     if (screen !== "locals" || role !== "Admin") return undefined;
@@ -329,12 +396,25 @@ export default function Dashboard() {
       const ticket = ticketResult.value;
       if (ticket && !Array.isArray(ticket)) setSelectedTicket(ticket);
     } else {
-      setPageError(responseMessage(ticketResult.reason, "Não foi possível abrir os detalhes deste chamado."));
+      setPageError(
+        responseMessage(
+          ticketResult.reason,
+          "Não foi possível abrir os detalhes deste chamado.",
+        ),
+      );
     }
-    if (commentsResult.status === "fulfilled") setComments(commentsResult.value);
+    if (commentsResult.status === "fulfilled")
+      setComments(commentsResult.value);
     else {
       setComments([]);
-      setPageError((old) => old || responseMessage(commentsResult.reason, "Não foi possível carregar os comentários."));
+      setPageError(
+        (old) =>
+          old ||
+          responseMessage(
+            commentsResult.reason,
+            "Não foi possível carregar os comentários.",
+          ),
+      );
     }
     setLoadingDetail(false);
     setLoadingComments(false);
@@ -396,7 +476,9 @@ export default function Dashboard() {
       refreshTickets();
       loadTicketDetails(selectedTicket.id);
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível atualizar o chamado."));
+      setPageError(
+        responseMessage(error, "Não foi possível atualizar o chamado."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -406,9 +488,13 @@ export default function Dashboard() {
     event.preventDefault();
     if (!selectedTicket || !podeEscalarChamado(role, selectedTicket)) return;
     const data = new FormData(event.currentTarget);
-    const justification = String(data.get("justificativa_escalonamento") || "").trim();
+    const justification = String(
+      data.get("justificativa_escalonamento") || "",
+    ).trim();
     if (justification.length < 10) {
-      setPageError("Descreva a justificativa do escalonamento com pelo menos 10 caracteres.");
+      setPageError(
+        "Descreva a justificativa do escalonamento com pelo menos 10 caracteres.",
+      );
       return;
     }
 
@@ -418,11 +504,14 @@ export default function Dashboard() {
     let reasonRegistered = false;
     try {
       await postTicketComment(selectedTicket.id, {
-        comentario: "Escalonamento para N2 solicitado. Justificativa: " + justification,
+        comentario:
+          "Escalonamento para N2 solicitado. Justificativa: " + justification,
       });
       reasonRegistered = true;
       await putTicket(selectedTicket.id, { nivel_atendimento: "N2" });
-      setNotice("Chamado encaminhado ao nível N2 com justificativa registrada.");
+      setNotice(
+        "Chamado encaminhado ao nível N2 com justificativa registrada.",
+      );
       setScreen("tickets");
       setTicketPage(1);
       setTitleInput("");
@@ -431,9 +520,14 @@ export default function Dashboard() {
       setPriorityFilter("");
       refreshTickets();
     } catch (error) {
-      setPageError(reasonRegistered
-        ? "A justificativa foi registrada no histórico, mas a API não concluiu o escalonamento. Confira o chamado antes de tentar novamente."
-        : responseMessage(error, "Não foi possível registrar o pedido de escalonamento."));
+      setPageError(
+        reasonRegistered
+          ? "A justificativa foi registrada no histórico, mas a API não concluiu o escalonamento. Confira o chamado antes de tentar novamente."
+          : responseMessage(
+              error,
+              "Não foi possível registrar o pedido de escalonamento.",
+            ),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -454,7 +548,9 @@ export default function Dashboard() {
       refreshTickets();
       loadTicketDetails(selectedTicket.id);
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível cancelar o chamado."));
+      setPageError(
+        responseMessage(error, "Não foi possível cancelar o chamado."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -477,7 +573,9 @@ export default function Dashboard() {
       setNotice("Comentário registrado.");
       form.reset();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível registrar o comentário."));
+      setPageError(
+        responseMessage(error, "Não foi possível registrar o comentário."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -528,7 +626,9 @@ export default function Dashboard() {
       clearEquipmentForm();
       refreshEquipment();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível salvar o equipamento."));
+      setPageError(
+        responseMessage(error, "Não foi possível salvar o equipamento."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -544,7 +644,9 @@ export default function Dashboard() {
       setNotice("Equipamento desativado.");
       refreshEquipment();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível desativar o equipamento."));
+      setPageError(
+        responseMessage(error, "Não foi possível desativar o equipamento."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -579,7 +681,9 @@ export default function Dashboard() {
       return;
     }
     if (nome.length > 100 || localForm.descricao.trim().length > 255) {
-      setPageError("Confira os limites do cadastro: nome até 100 e descrição até 255 caracteres.");
+      setPageError(
+        "Confira os limites do cadastro: nome até 100 e descrição até 255 caracteres.",
+      );
       return;
     }
     const payload = { nome, descricao: localForm.descricao.trim() || null };
@@ -604,7 +708,14 @@ export default function Dashboard() {
   }
 
   async function deactivateLocal(item) {
-    if (!window.confirm("Desativar o local " + item.nome + "? Equipamentos ativos podem impedir a operação.")) return;
+    if (
+      !window.confirm(
+        "Desativar o local " +
+          item.nome +
+          "? Equipamentos ativos podem impedir a operação.",
+      )
+    )
+      return;
     setSubmitting(true);
     setPageError("");
     setNotice("");
@@ -614,7 +725,9 @@ export default function Dashboard() {
       setNotice("Local desativado.");
       refreshLocalList();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível desativar o local."));
+      setPageError(
+        responseMessage(error, "Não foi possível desativar o local."),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -661,14 +774,21 @@ export default function Dashboard() {
       setNotice("Usuário cadastrado com sucesso.");
       refreshUsers();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível cadastrar o usuário."));
+      setPageError(
+        responseMessage(error, "Não foi possível cadastrar o usuário."),
+      );
     } finally {
       setUserBusy(false);
     }
   }
 
   async function deleteUser(item) {
-    if (!window.confirm("Excluir o usuário " + item.nome + " (" + item.email + ")?")) return;
+    if (
+      !window.confirm(
+        "Excluir o usuário " + item.nome + " (" + item.email + ")?",
+      )
+    )
+      return;
     setUserBusy(true);
     setPageError("");
     setNotice("");
@@ -677,7 +797,9 @@ export default function Dashboard() {
       setNotice("Usuário excluído.");
       refreshUsers();
     } catch (error) {
-      setPageError(responseMessage(error, "Não foi possível excluir o usuário."));
+      setPageError(
+        responseMessage(error, "Não foi possível excluir o usuário."),
+      );
     } finally {
       setUserBusy(false);
     }
@@ -790,127 +912,220 @@ export default function Dashboard() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">F</div>
-          <div className="brand-name">FATEC <b>TI</b><small>Service Desk</small></div>
+          <div className="brand-name">
+            FATEC <b>TI</b>
+            <small>Service Desk</small>
+          </div>
         </div>
         <nav className="sidebar-nav" aria-label="Navegação principal">
-          <button className={"nav-link " + (screen === "overview" ? "active" : "")} type="button" onClick={openOverview}><span className="nav-icon">⌂</span>Visão geral</button>
-          <button className={"nav-link " + (["tickets", "ticket-detail", "new-ticket"].includes(screen) ? "active" : "")} type="button" onClick={() => setScreen("tickets")}><span className="nav-icon">≡</span>Chamados</button>
-          {role !== "Usuario" && <button className={"nav-link " + (screen === "dashboards" ? "active" : "")} type="button" onClick={openDashboards}><span className="nav-icon">▤</span>Dashboards</button>}
-          {role === "Admin" && <button className={"nav-link " + (screen === "users" ? "active" : "")} type="button" onClick={openUsers}><span className="nav-icon">♙</span>Usuários</button>}
-          {role === "Admin" && <button className={"nav-link " + (screen === "locals" ? "active" : "")} type="button" onClick={openLocals}><span className="nav-icon">⌖</span>Locais</button>}
-          {role === "Admin" && <button className={"nav-link " + (screen === "equipment" ? "active" : "")} type="button" onClick={openEquipment}><span className="nav-icon">◇</span>Equipamentos</button>}
+          <button
+            className={"nav-link " + (screen === "overview" ? "active" : "")}
+            type="button"
+            onClick={openOverview}
+          >
+            <span className="nav-icon">⌂</span>Visão geral
+          </button>
+          <button
+            className={
+              "nav-link " +
+              (["tickets", "ticket-detail", "new-ticket"].includes(screen)
+                ? "active"
+                : "")
+            }
+            type="button"
+            onClick={() => setScreen("tickets")}
+          >
+            <span className="nav-icon">≡</span>Chamados
+          </button>
+          {role !== "Usuario" && (
+            <button
+              className={
+                "nav-link " + (screen === "dashboards" ? "active" : "")
+              }
+              type="button"
+              onClick={openDashboards}
+            >
+              <span className="nav-icon">▤</span>Dashboards
+            </button>
+          )}
+          {role === "Admin" && (
+            <button
+              className={"nav-link " + (screen === "users" ? "active" : "")}
+              type="button"
+              onClick={openUsers}
+            >
+              <span className="nav-icon">♙</span>Usuários
+            </button>
+          )}
+          {role === "Admin" && (
+            <button
+              className={"nav-link " + (screen === "equipment" ? "active" : "")}
+              type="button"
+              onClick={openEquipment}
+            >
+              <span className="nav-icon">◇</span>Equipamentos
+            </button>
+          )}
         </nav>
         <div className="sidebar-account">
-          <div className="avatar">{name.trim().charAt(0).toUpperCase() || "U"}</div>
-          <div className="account-copy"><strong>{name}</strong><small>{nomePerfil(role)}</small><button className="signout-button" type="button" onClick={logout}>Sair do sistema</button></div>
+          <div className="avatar">
+            {name.trim().charAt(0).toUpperCase() || "U"}
+          </div>
+          <div className="account-copy">
+            <strong>{name}</strong>
+            <small>{nomePerfil(role)}</small>
+            <button className="signout-button" type="button" onClick={logout}>
+              Sair do sistema
+            </button>
+          </div>
         </div>
       </aside>
 
       <main className="main-column">
         <header className="topbar">
-          <div><span className="topbar-kicker">SERVICE DESK</span><strong>{pageTitle}</strong></div>
+          <div>
+            <span className="topbar-kicker">SERVICE DESK</span>
+            <strong>{pageTitle}</strong>
+          </div>
           <div className="topbar-profile">
             <span className="role-pill">{nomePerfil(role)}</span>
-            {["overview", "tickets"].includes(screen) && <button className="button button-primary" type="button" onClick={openNewTicket}>+ Novo chamado</button>}
+            {["overview", "tickets"].includes(screen) && (
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={openNewTicket}
+              >
+                + Novo chamado
+              </button>
+            )}
           </div>
         </header>
 
         <div className="content">
-          {pageError && <div className="notice notice-error" role="alert"><span className="notice-icon">!</span><span>{pageError}</span><button type="button" onClick={() => setPageError("")} aria-label="Fechar aviso">×</button></div>}
-          {notice && <div className="notice notice-success" role="status"><span>{notice}</span><button type="button" onClick={() => setNotice("")} aria-label="Fechar aviso">×</button></div>}
+          {pageError && (
+            <div className="notice notice-error" role="alert">
+              <span className="notice-icon">!</span>
+              <span>{pageError}</span>
+              <button
+                type="button"
+                onClick={() => setPageError("")}
+                aria-label="Fechar aviso"
+              >
+                ×
+              </button>
+            </div>
+          )}
+          {notice && (
+            <div className="notice notice-success" role="status">
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice("")}
+                aria-label="Fechar aviso"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
-          {screen === "overview" && <OverviewPage name={name} role={role} tickets={tickets} pagination={ticketPagination} loading={loadingTickets} onOpen={openTicket} onShowAll={() => setScreen("tickets")} requesterNames={requesterNames} />}
-          {screen === "tickets" && <TicketsPage
-            role={role}
-            tickets={tickets}
-            loading={loadingTickets}
-            titleSearch={titleInput}
-            status={statusFilter}
-            priority={priorityFilter}
-            pagination={ticketPagination}
-            onTitleSearch={changeTicketTitle}
-            onStatus={changeTicketStatus}
-            onPriority={changeTicketPriority}
-            onPage={changeTicketPage}
-            onOpen={openTicket}
-            requesterNames={requesterNames}
-          />}
-          {screen === "new-ticket" && <NewTicketPage
-            role={role}
-            locals={locals}
-            equipment={equipmentOptions}
-            catalogLoading={loadingCatalog}
-            catalogError={catalogError}
-            submitting={submitting}
-            onNeedCatalog={loadCatalog}
-            onSubmit={createTicket}
-            onCancel={() => setScreen("tickets")}
-          />}
-          {screen === "ticket-detail" && <TicketDetailsPage
-            ticket={selectedTicket}
-            role={role}
-            userId={user.id}
-            comments={comments}
-            loading={loadingDetail}
-            loadingComments={loadingComments}
-            submitting={submitting}
-            onBack={() => setScreen("tickets")}
-            onUpdate={updateTicket}
-            onEscalate={escalateTicket}
-            onComment={addComment}
-            onCancel={cancelTicket}
-          />}
-          {screen === "equipment" && role === "Admin" && <EquipmentPage
-            equipment={equipmentList}
-            locals={locals}
-            loading={loadingEquipment}
-            pagination={equipmentPagination}
-            editingId={editingEquipmentId}
-            form={equipmentForm}
-            submitting={submitting}
-            onRefresh={refreshEquipment}
-            onEdit={editEquipment}
-            onCancelEdit={clearEquipmentForm}
-            onFormChange={updateEquipmentForm}
-            onSave={saveEquipment}
-            onDeactivate={deactivateEquipment}
-            onPage={changeEquipmentPage}
-          />}
-          {screen === "locals" && role === "Admin" && <LocalManagementPage
-            locals={localList}
-            loading={loadingLocals}
-            pagination={localPagination}
-            editingId={editingLocalId}
-            form={localForm}
-            submitting={submitting}
-            onRefresh={refreshLocalList}
-            onEdit={editLocal}
-            onCancelEdit={clearLocalForm}
-            onFormChange={updateLocalForm}
-            onSave={saveLocal}
-            onDeactivate={deactivateLocal}
-            onPage={changeLocalPage}
-          />}
-          {screen === "users" && role === "Admin" && <UserManagementPage
-            users={users}
-            loading={!usersLoaded}
-            busy={userBusy}
-            error={userListError}
-            onRefresh={refreshUsers}
-            onCreate={createUser}
-            onDelete={deleteUser}
-          />}
-          {screen === "dashboards" && role !== "Usuario" && <DashboardsPage
-            role={role}
-            tickets={dashboardTickets}
-            equipment={dashboardEquipment}
-            locals={dashboardLocals}
-            users={users}
-            loading={dashboardLoading}
-            error={dashboardError}
-            updatedAt={dashboardUpdatedAt}
-            onRefresh={refreshDashboards}
-          />}
+          {screen === "overview" && (
+            <OverviewPage
+              name={name}
+              role={role}
+              tickets={tickets}
+              pagination={ticketPagination}
+              loading={loadingTickets}
+              onOpen={openTicket}
+              onShowAll={() => setScreen("tickets")}
+              requesterNames={requesterNames}
+            />
+          )}
+          {screen === "tickets" && (
+            <TicketsPage
+              role={role}
+              tickets={tickets}
+              loading={loadingTickets}
+              titleSearch={titleInput}
+              status={statusFilter}
+              priority={priorityFilter}
+              pagination={ticketPagination}
+              onTitleSearch={changeTicketTitle}
+              onStatus={changeTicketStatus}
+              onPriority={changeTicketPriority}
+              onPage={changeTicketPage}
+              onOpen={openTicket}
+              requesterNames={requesterNames}
+            />
+          )}
+          {screen === "new-ticket" && (
+            <NewTicketPage
+              role={role}
+              locals={locals}
+              catalogLoading={loadingCatalog}
+              catalogError={catalogError}
+              submitting={submitting}
+              onNeedCatalog={loadCatalog}
+              onLoadEquipment={loadEquipmentForLocal}
+              onSubmit={createTicket}
+              onCancel={() => setScreen("tickets")}
+            />
+          )}
+          {screen === "ticket-detail" && (
+            <TicketDetailsPage
+              ticket={selectedTicket}
+              role={role}
+              userId={user.id}
+              comments={comments}
+              loading={loadingDetail}
+              loadingComments={loadingComments}
+              submitting={submitting}
+              onBack={() => setScreen("tickets")}
+              onUpdate={updateTicket}
+              onComment={addComment}
+              onCancel={cancelTicket}
+            />
+          )}
+          {screen === "equipment" && role === "Admin" && (
+            <EquipmentPage
+              equipment={equipmentList}
+              locals={locals}
+              loading={loadingEquipment}
+              pagination={equipmentPagination}
+              editingId={editingEquipmentId}
+              form={equipmentForm}
+              submitting={submitting}
+              onRefresh={refreshEquipment}
+              onEdit={editEquipment}
+              onCancelEdit={clearEquipmentForm}
+              onFormChange={updateEquipmentForm}
+              onSave={saveEquipment}
+              onDeactivate={deactivateEquipment}
+              onPage={changeEquipmentPage}
+            />
+          )}
+          {screen === "users" && role === "Admin" && (
+            <UserManagementPage
+              users={users}
+              loading={!usersLoaded}
+              busy={userBusy}
+              error={userListError}
+              onRefresh={refreshUsers}
+              onCreate={createUser}
+              onDelete={deleteUser}
+            />
+          )}
+          {screen === "dashboards" && role !== "Usuario" && (
+            <DashboardsPage
+              role={role}
+              tickets={dashboardTickets}
+              equipment={dashboardEquipment}
+              locals={dashboardLocals}
+              users={users}
+              loading={dashboardLoading}
+              error={dashboardError}
+              onRefresh={refreshDashboards}
+            />
+          )}
         </div>
       </main>
     </div>
