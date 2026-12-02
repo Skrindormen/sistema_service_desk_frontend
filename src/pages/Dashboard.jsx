@@ -10,7 +10,7 @@ import {
   updateEquipment as putEquipment, deactivateEquipment as removeEquipment,
 } from "../services/equipment";
 import {
-  listLocals, createLocal as postLocal, updateLocal as putLocal,
+  listLocals, listAllLocals, createLocal as postLocal, updateLocal as putLocal,
   deactivateLocal as removeLocal,
 } from "../services/locals";
 import { createUser as postUser, deleteUser as deleteUserRequest, listAllUsers } from "../services/users";
@@ -105,6 +105,7 @@ export default function Dashboard() {
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
   const [dashboardRefresh, setDashboardRefresh] = useState(0);
+  const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState(null);
 
 
   const detailRequestId = useRef(0);
@@ -150,7 +151,7 @@ export default function Dashboard() {
     Promise.allSettled([
       listAllTickets(ticketFilters, controller.signal),
       listAllEquipment({ limit: 100, signal: controller.signal }),
-      listLocals({ page: 1, limit: 100, signal: controller.signal }),
+      listAllLocals({ limit: 100, signal: controller.signal }),
     ]).then(([ticketsResult, equipmentResult, localsResult]) => {
       if (!active) return;
       const errors = [];
@@ -164,12 +165,13 @@ export default function Dashboard() {
         setDashboardEquipment([]);
         errors.push("A lista de equipamentos não está disponível; os dados por computador ficarão limitados.");
       }
-      if (localsResult.status === "fulfilled") setDashboardLocals(localsResult.value.items);
+      if (localsResult.status === "fulfilled") setDashboardLocals(localsResult.value);
       else {
         setDashboardLocals([]);
         errors.push("A lista de laboratórios não está disponível.");
       }
       setDashboardError(errors.join(" "));
+      if (!errors.length) setDashboardUpdatedAt(new Date());
       setDashboardLoading(false);
     });
 
@@ -906,6 +908,7 @@ export default function Dashboard() {
             users={users}
             loading={dashboardLoading}
             error={dashboardError}
+            updatedAt={dashboardUpdatedAt}
             onRefresh={refreshDashboards}
           />}
         </div>

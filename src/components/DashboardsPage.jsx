@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listTicketComments } from "../services/tickets";
 import { frontendLabName } from "../utils/labLocations";
 import { filterDashboardTickets, parseDashboardDate } from "../utils/dashboardMetrics";
@@ -14,6 +14,7 @@ const EMPTY_FILTERS = {
   status: "",
   search: "",
 };
+const EMPTY_SOLUTION_COMMENTS = Object.freeze({});
 
 function normalize(value) {
   return (value || "")
@@ -220,14 +221,30 @@ function WeekdayChart({ tickets }) {
   );
 }
 
-export default function DashboardsPage({ role, tickets, equipment, locals, users, loading, error, onRefresh }) {
+export default function DashboardsPage({ role, tickets, equipment, locals, users, loading, error, updatedAt, onRefresh }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [solutionComments, setSolutionComments] = useState({});
-  const [solutionLoading, setSolutionLoading] = useState(false);
-  const [solutionProgress, setSolutionProgress] = useState({ completed: 0, total: 0 });
-  const [solutionError, setSolutionError] = useState("");
+  const [solutionCache, setSolutionCache] = useState({ sourceTickets: null, comments: {} });
+  const [solutionRun, setSolutionRun] = useState({
+    sourceTickets: null,
+    loading: false,
+    progress: { completed: 0, total: 0 },
+    error: "",
+  });
+  const solutionRequestId = useRef(0);
+  const solutionComments = useMemo(
+    () => solutionCache.sourceTickets === tickets ? solutionCache.comments : EMPTY_SOLUTION_COMMENTS,
+    [solutionCache, tickets],
+  );
+  const solutionLoading = solutionRun.sourceTickets === tickets && solutionRun.loading;
+  const solutionProgress = solutionRun.sourceTickets === tickets ? solutionRun.progress : { completed: 0, total: 0 };
+  const solutionError = solutionRun.sourceTickets === tickets ? solutionRun.error : "";
   const levelFilterEnabled = role === "N2" || role === "Admin";
   const rangeError = Boolean(filters.from && filters.to && filters.from > filters.to);
+
+  useEffect(() => {
+    solutionRequestId.current += 1;
+    return () => { solutionRequestId.current += 1; };
+  }, [tickets]);
 
   function updateFilter(event) {
     const { name, value } = event.target;
@@ -314,36 +331,55 @@ export default function DashboardsPage({ role, tickets, equipment, locals, users
   async function loadResolutionComments() {
     const pending = solutionTicketsToLoad;
     if (!pending.length || solutionLoading) return;
-    setSolutionLoading(true);
-    setSolutionError("");
-    setSolutionProgress({ completed: 0, total: pending.length });
+    setSolutionRun({
+      sourceTickets: tickets,
+      loading: true,
+      error: "",
+      progress: { completed: 0, total: pending.length },
+    });
+    const requestId = ++solutionRequestId.current;
     const loaded = {};
     const failed = [];
     let nextIndex = 0;
     let completed = 0;
 
     async function worker() {
-      while (nextIndex < pending.length) {
+      while (requestId === solutionRequestId.current && nextIndex < pending.length) {
         const ticket = pending[nextIndex];
         nextIndex += 1;
         try {
           const comments = await listTicketComments(ticket.id);
+          if (requestId !== solutionRequestId.current) return;
           loaded[String(ticket.id)] = comments
             .filter((comment) => String(comment.id_usuario) === String(ticket.id_tecnico_resolucao))
             .map((comment) => String(comment.comentario || "").trim())
             .filter(Boolean);
         } catch {
+          if (requestId !== solutionRequestId.current) return;
           failed.push(ticket.id);
         }
         completed += 1;
-        setSolutionProgress({ completed, total: pending.length });
+        if (requestId === solutionRequestId.current) {
+          setSolutionRun((current) => current.sourceTickets === tickets
+            ? { ...current, progress: { completed, total: pending.length } }
+            : current);
+        }
       }
     }
 
     await Promise.all(Array.from({ length: Math.min(4, pending.length) }, () => worker()));
-    setSolutionComments((current) => ({ ...current, ...loaded }));
-    if (failed.length) setSolutionError("Não foi possível carregar comentários de " + failed.length + " chamado(s). Tente novamente.");
-    setSolutionLoading(false);
+    if (requestId !== solutionRequestId.current) return;
+    setSolutionCache((current) => ({
+      sourceTickets: tickets,
+      comments: { ...(current.sourceTickets === tickets ? current.comments : {}), ...loaded },
+    }));
+    setSolutionRun((current) => current.sourceTickets === tickets
+      ? {
+        ...current,
+        loading: false,
+        error: failed.length ? "Não foi possível carregar comentários de " + failed.length + " chamado(s). Tente novamente." : "",
+      }
+      : current);
   }
 
   const levelDescription = role === "N1"
@@ -355,7 +391,7 @@ export default function DashboardsPage({ role, tickets, equipment, locals, users
   return (
     <>
       <section className="welcome-row analytics-heading">
-        <div><p className="eyebrow">ANÁLISE OPERACIONAL</p><h1>Dashboards</h1><p>{levelDescription}</p></div>
+        <div><p className="eyebrow">ANÁLISE OPERACIONAL</p><h1>Dashboards</h1><p>{levelDescription}</p>{updatedAt && <p className="field-help">Última atualização completa: {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(updatedAt)}</p>}</div>
         <button className="button button-muted" type="button" onClick={onRefresh} disabled={loading}>{loading ? "Atualizando..." : "Atualizar dados"}</button>
       </section>
 
@@ -420,6 +456,7 @@ export default function DashboardsPage({ role, tickets, equipment, locals, users
               <option value="">Todos</option>
               <option value="Aberto">Aberto</option>
               <option value="Em andamento">Em andamento</option>
+              <option value="Resolvido">Resolvido</option>
               <option value="Fechado">Fechado</option>
               <option value="Cancelado">Cancelado</option>
             </select>

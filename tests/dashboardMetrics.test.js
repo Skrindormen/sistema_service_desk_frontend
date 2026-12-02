@@ -35,6 +35,12 @@ test("intervalo de datas invertido retorna lista vazia", () => {
   assert.deepEqual(filterDashboardTickets(tickets, "Admin", { from: "2025-04-12", to: "2025-04-10" }), []);
 });
 
+test("permite filtrar chamados resolvidos sem alterar o escopo do perfil", () => {
+  const resolved = { ...tickets[2], status: "Resolvido" };
+  assert.deepEqual(filterDashboardTickets([resolved], "N1", { status: "Resolvido" }).map((ticket) => ticket.id), [3]);
+  assert.deepEqual(filterDashboardTickets([resolved], "N1", { status: "Fechado" }), []);
+});
+
 test("interpreta data sem horário como data local, sem deslocar o dia", () => {
   const date = parseDashboardDate("2025-04-10");
   assert.equal(date.getFullYear(), 2025);
